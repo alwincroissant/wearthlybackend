@@ -1,3 +1,4 @@
+import bcrypt from "bcrypt";
 import User from "../model/User.js";
 import Address from "../model/Address.js";
 import { cloudConf, cloudinaryFolder } from "../config/cloudinary.js";
@@ -56,6 +57,40 @@ export const updateProfile = async (req, res) => {
     .lean();
 
   return res.status(200).json({ success: true, profile: user });
+};
+
+export const changePassword = async (req, res) => {
+  const { currentPassword, newPassword } = req.body || {};
+
+  if (!currentPassword || !newPassword) {
+    return res.status(400).json({
+      message: "Current password and new password are required",
+      success: false,
+    });
+  }
+
+  if (String(newPassword).length < 8) {
+    return res.status(400).json({
+      message: "New password must be at least 8 characters",
+      success: false,
+    });
+  }
+
+  const user = await User.findById(req.user._id);
+  if (!user || user.authProvider !== "local" || !(await user.comparePassword(currentPassword))) {
+    return res.status(400).json({
+      message: "Current password is incorrect",
+      success: false,
+    });
+  }
+
+  user.password = await bcrypt.hash(newPassword, 10);
+  await user.save();
+
+  return res.status(200).json({
+    success: true,
+    message: "Password updated successfully",
+  });
 };
 
 export const listAddresses = async (req, res) => {
