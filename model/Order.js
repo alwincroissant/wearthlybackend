@@ -52,6 +52,40 @@ const shippingInfoSchema = new mongoose.Schema(
   { _id: false },
 );
 
+// Rider assignment / proof-of-delivery attachments. Fields are optional so
+// orders created before this feature continue to render normally.
+const proofImageSchema = new mongoose.Schema(
+  {
+    url: { type: String, default: "" },
+    publicId: { type: String, default: "" },
+  },
+  { _id: false },
+);
+
+const shipmentProofSchema = new mongoose.Schema(
+  {
+    status: {
+      type: String,
+      enum: ["not_uploaded", "pending_review", "approved", "rejected"],
+      default: "not_uploaded",
+    },
+    image: { type: proofImageSchema, default: () => ({}) },
+    uploadedAt: { type: Date },
+    reviewedAt: { type: Date },
+    reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    note: { type: String, default: "" },
+  },
+  { _id: false },
+);
+
+const deliveryProofSchema = new mongoose.Schema(
+  {
+    image: { type: proofImageSchema, default: () => ({}) },
+    deliveredAt: { type: Date },
+  },
+  { _id: false },
+);
+
 const orderSchema = new mongoose.Schema(
   {
     orderNumber: { type: String, unique: true, required: true },
@@ -89,6 +123,15 @@ const orderSchema = new mongoose.Schema(
     },
     paidAt: { type: Date },
     deliveredAt: { type: Date },
+    // Rider dispatch & proof of delivery
+    assignedRider: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    assignedAt: { type: Date },
+    shipmentProof: { type: shipmentProofSchema, default: () => ({}) },
+    deliveryProof: { type: deliveryProofSchema, default: () => ({}) },
   },
   { timestamps: true },
 );
@@ -137,6 +180,7 @@ orderSchema.pre("validate", async function () {
 // Indexes for fast customer order lookups and admin order status filtering
 orderSchema.index({ user: 1, createdAt: -1 });
 orderSchema.index({ orderStatus: 1, createdAt: -1 });
+orderSchema.index({ assignedRider: 1, orderStatus: 1, createdAt: -1 });
 
 const Order = mongoose.model("Order", orderSchema);
 export default Order;

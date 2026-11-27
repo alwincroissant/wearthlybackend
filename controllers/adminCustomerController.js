@@ -2,7 +2,7 @@ import bcrypt from "bcrypt";
 import User from "../model/User.js";
 
 const customerProjection = "-password -resetPasswordToken -resetPasswordExpire";
-const validRoles = new Set(["customer", "admin"]);
+const validRoles = new Set(["customer", "admin", "rider"]);
 
 const normalizeEmail = (email) => email?.trim().toLowerCase();
 

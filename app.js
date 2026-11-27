@@ -8,12 +8,14 @@ import authRoutes from "./routes/authRoutes.js";
 import userRoutes from "./routes/userRoutes.js";
 import productRoutes from "./routes/productRoutes.js";
 import orderRoutes from "./routes/orderRoutes.js";
+import riderRoutes from "./routes/riderRoutes.js";
 import reviewRoutes from "./routes/reviewRoutes.js";
 import adminCustomerRoutes from "./routes/adminCustomerRoutes.js";
 import inventoryRoutes from "./routes/inventoryRoutes.js";
 import supplierRoutes from "./routes/supplierRoutes.js";
 import settingsRoutes from "./routes/settingsRoutes.js";
 import { seedAdmin } from "./seed_admin.js";
+import { seedRider } from "./seed_rider.js";
 import { seedSampleProducts } from "./seed_sample_products.js";
 import User from "./model/User.js";
 
@@ -57,6 +59,7 @@ mongoose.connection.once("open", () => {
 
   seedAdmin()
     .then((admin) => seedSampleProducts(admin?._id))
+    .then(() => seedRider())
     .catch((error) => {
       console.error("Startup seed failed:", error);
     });
@@ -66,6 +69,7 @@ app.use("/api/v1", authRoutes);
 app.use("/api/v1/profile", userRoutes);
 app.use("/api/v1", productRoutes);
 app.use("/api/v1", orderRoutes);
+app.use("/api/v1", riderRoutes);
 app.use("/api/v1", reviewRoutes);
 app.use("/api/v1", adminCustomerRoutes);
 app.use("/api/v1", inventoryRoutes);

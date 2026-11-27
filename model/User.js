@@ -26,7 +26,7 @@ const userSchema = new mongoose.Schema({
   },
   role: {
     type: String,
-    enum: ["customer", "admin"],
+    enum: ["customer", "admin", "rider"],
     default: "customer",
   },
   contactNumber: {
@@ -45,6 +45,25 @@ const userSchema = new mongoose.Schema({
   isActive: {
     type: Boolean,
     default: true,
+  },
+  // Self-service rider onboarding. The account stays a customer until an
+  // admin approves the application and promotes the role to "rider".
+  riderApplication: {
+    status: {
+      type: String,
+      enum: ["none", "pending", "approved", "rejected"],
+      default: "none",
+    },
+    submittedAt: { type: Date, default: null },
+    reviewedAt: { type: Date, default: null },
+    reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    contactNumber: { type: String, default: "" },
+    statement: { type: String, default: "" },
+    note: { type: String, default: "" },
+    verificationImage: {
+      publicId: { type: String, default: "" },
+      url: { type: String, default: "" },
+    },
   },
   resetPasswordToken: {
     type: String,

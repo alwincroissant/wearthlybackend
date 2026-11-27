@@ -26,6 +26,8 @@ const notificationSchema = new mongoose.Schema(
         "missed_payment",
         "receipt",
         "low_stock",
+        "rider_application",
+        "rider_application_decision",
       ],
       required: true,
     },
