@@ -48,6 +48,24 @@ const productSchema = new mongoose.Schema(
       min: [0, "Stock cannot be negative"],
       default: 0,
     },
+    hasSizes: {
+      type: Boolean,
+      default: false,
+    },
+    sizes: [
+      {
+        size: {
+          type: String,
+          enum: ["XS", "S", "M", "L", "XL", "XXL"],
+          required: true,
+        },
+        stock: {
+          type: Number,
+          default: 0,
+          min: [0, "Size stock cannot be negative"],
+        },
+      },
+    ],
     // Falls back to settings.lowStockThreshold if absent (PDF §4.5)
     lowStockThreshold: {
       type: Number,
@@ -86,6 +104,12 @@ const productSchema = new mongoose.Schema(
 productSchema.index({ name: "text", description: "text" });
 productSchema.index({ compatibleModels: 1 });
 productSchema.index({ isArchived: 1, isFeatured: 1, price: 1 });
+
+productSchema.pre("save", function () {
+  if (this.hasSizes && Array.isArray(this.sizes)) {
+    this.stock = this.sizes.reduce((sum, item) => sum + Math.max(0, Number(item.stock) || 0), 0);
+  }
+});
 
 const Product = mongoose.model("Product", productSchema);
 export default Product;

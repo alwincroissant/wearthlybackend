@@ -120,6 +120,7 @@ export const newCheckout = async (req, res) => {
 
     for (const item of items) {
       const { productId, quantity = 1 } = item;
+      const size = item.size ? String(item.size).trim().toUpperCase() : null;
 
       if (!productId) {
         results.push({ productId: null, status: "error", error: "productId is required" });
@@ -146,18 +147,29 @@ export const newCheckout = async (req, res) => {
       const isMotorcycle = false;
       const itemType = "part";
 
-      if (!isMotorcycle) {
+      if (product.hasSizes) {
+        if (!size) {
+          results.push({ productId, status: "error", error: `Please select a size for "${product.name}"` });
+          continue;
+        }
+        const sizeEntry = (product.sizes || []).find((s) => s.size === size);
+        if (!sizeEntry || sizeEntry.stock < quantity) {
+          results.push({ productId, status: "error", error: `Insufficient stock for "${product.name}" (${size})` });
+          continue;
+        }
+        partsItems.push({ product, quantity, size, itemType });
+      } else if (!isMotorcycle) {
         if (product.stock < quantity) {
           results.push({ productId, status: "error", error: "Insufficient stock" });
           continue;
         }
-        partsItems.push({ product, quantity, itemType });
+        partsItems.push({ product, quantity, size: null, itemType });
       } else {
         if (product.stock < quantity) {
           results.push({ productId, status: "error", error: "Insufficient stock" });
           continue;
         }
-        motorcycleCashItems.push({ product, quantity, itemType });
+        motorcycleCashItems.push({ product, quantity, size: null, itemType });
       }
     }
 
@@ -196,15 +208,25 @@ export const newCheckout = async (req, res) => {
         const orderItems = [];
 
         for (const pi of partsItems) {
-          const updated = await Product.findOneAndUpdate(
-            { _id: pi.product._id, stock: { $gte: pi.quantity } },
-            { $inc: { stock: -pi.quantity } },
-            { new: true, session },
-          );
+          const updated = pi.size
+            ? await Product.findOneAndUpdate(
+                {
+                  _id: pi.product._id,
+                  stock: { $gte: pi.quantity },
+                  sizes: { $elemMatch: { size: pi.size, stock: { $gte: pi.quantity } } },
+                },
+                { $inc: { stock: -pi.quantity, "sizes.$.stock": -pi.quantity } },
+                { new: true, session },
+              )
+            : await Product.findOneAndUpdate(
+                { _id: pi.product._id, stock: { $gte: pi.quantity } },
+                { $inc: { stock: -pi.quantity } },
+                { new: true, session },
+              );
 
           if (!updated) {
             throw new HttpError(
-              `"${pi.product.name}" no longer has enough stock.`,
+              `"${pi.product.name}"${pi.size ? ` (${pi.size})` : ""} no longer has enough stock.`,
               409,
               { productId: pi.product._id.toString(), productName: pi.product.name },
             );
@@ -216,6 +238,7 @@ export const newCheckout = async (req, res) => {
             quantity: pi.quantity,
             price: pi.product.price,
             costPrice: Number(pi.product.costPrice || 0),
+            size: pi.size || null,
             image: pi.product.images?.[0]?.url || "",
             itemType: pi.itemType,
           });
@@ -1578,9 +1601,16 @@ export const cancelMyOrder = async (req, res) => {
     const customerName = performedByName(req.user);
     for (const item of order.orderItems || []) {
       if (item.product && item.quantity > 0) {
-        await Product.findByIdAndUpdate(item.product, {
-          $inc: { stock: item.quantity },
-        });
+        if (item.size) {
+          await Product.findOneAndUpdate(
+            { _id: item.product, "sizes.size": item.size },
+            { $inc: { stock: item.quantity, "sizes.$.stock": item.quantity } },
+          );
+        } else {
+          await Product.findByIdAndUpdate(item.product, {
+            $inc: { stock: item.quantity },
+          });
+        }
 
         await InventoryTransaction.create({
           transactionRef: makeTransactionRef("TXN-CNCL"),

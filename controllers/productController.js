@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import Product from "../model/Product.js";
 import { cloudConf, cloudinaryFolder } from "../config/cloudinary.js";
 import InventoryTransaction from "../model/InventoryTransaction.js";
+import { normalizeSizesArray } from "../utils/clothingSizes.js";
 
 // Helper: Upload a single Base64 data URL to Cloudinary.
 // Reference: itcp318-s3a-2026/backend/controllers/product.js lines 31-35
@@ -70,6 +71,24 @@ export const newProduct = async (req, res) => {
     req.body.images = imagesLinks;
     // Reference: itcp318-s3a-2026/backend/controllers/product.js line 49
     req.body.user = req.user._id;
+
+    const hasSizes = req.body.hasSizes === true || req.body.hasSizes === "true";
+    req.body.hasSizes = hasSizes;
+    if (hasSizes) {
+      let parsedSizes = req.body.sizes;
+      if (typeof parsedSizes === "string") {
+        try {
+          parsedSizes = JSON.parse(parsedSizes);
+        } catch {
+          parsedSizes = [];
+        }
+      }
+      const normalizedSizes = normalizeSizesArray(parsedSizes);
+      req.body.sizes = normalizedSizes;
+      req.body.stock = normalizedSizes.reduce((sum, s) => sum + s.stock, 0);
+    } else {
+      req.body.sizes = [];
+    }
 
     const product = await Product.create(req.body);
 
@@ -182,6 +201,26 @@ export const updateProduct = async (req, res) => {
     }
 
     req.body.images = finalImages;
+  }
+
+  if (req.body.hasSizes !== undefined) {
+    const hasSizes = req.body.hasSizes === true || req.body.hasSizes === "true";
+    req.body.hasSizes = hasSizes;
+    if (hasSizes) {
+      let parsedSizes = req.body.sizes;
+      if (typeof parsedSizes === "string") {
+        try {
+          parsedSizes = JSON.parse(parsedSizes);
+        } catch {
+          parsedSizes = [];
+        }
+      }
+      const normalizedSizes = normalizeSizesArray(parsedSizes);
+      req.body.sizes = normalizedSizes;
+      req.body.stock = normalizedSizes.reduce((sum, s) => sum + s.stock, 0);
+    } else {
+      req.body.sizes = [];
+    }
   }
 
   product = await Product.findByIdAndUpdate(req.params.id, req.body, {

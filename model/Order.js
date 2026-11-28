@@ -12,6 +12,7 @@ const orderItemSchema = new mongoose.Schema(
     price: { type: Number, required: true, min: [0, "Price cannot be negative"] },
     // Cost snapshot at the time of sale, used for COGS reporting (FR1.9).
     costPrice: { type: Number, default: 0, min: [0, "Cost price cannot be negative"] },
+    size: { type: String, default: null },
     image: { type: String },
     itemType: {
       type: String,
