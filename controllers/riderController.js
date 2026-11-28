@@ -10,8 +10,8 @@ import { sendNotification } from "../services/notificationService.js";
  * upload_stream pipeline used by AuthController.js and UserController.js.
  */
 
-const ASSIGNABLE_STATUSES = ["processing", "ready_for_pickup", "shipped"];
-const PICKUP_PROOF_STATUSES = ["processing", "ready_for_pickup"];
+const ASSIGNABLE_STATUSES = ["processing", "shipped"];
+const PICKUP_PROOF_STATUSES = ["processing"];
 const TERMINAL_STATUSES = ["completed", "canceled"];
 
 const uploadProofImage = (fileBuffer, folder) =>
@@ -95,7 +95,7 @@ export const uploadShipmentProof = async (req, res) => {
     if (!PICKUP_PROOF_STATUSES.includes(order.orderStatus)) {
       return res.status(400).json({
         success: false,
-        message: "Pickup evidence can only be uploaded while the order is processing or ready for pickup",
+        message: "Pickup evidence can only be uploaded while the order is processing",
       });
     }
 

@@ -636,7 +636,7 @@ export const updateOrderStatus = async (req, res) => {
     // Active orders may be moved freely between valid fulfillment states.
     // Delivered and canceled orders are terminal.
     if (orderStatus && orderStatus !== order.orderStatus) {
-      if (!["pending", "processing", "ready_for_pickup", "shipped", "completed", "canceled"].includes(orderStatus)) {
+      if (!["pending", "processing", "shipped", "completed", "canceled"].includes(orderStatus)) {
         return res.status(400).json({
           success: false,
           message: `Invalid order status '${orderStatus}'`,
