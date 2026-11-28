@@ -307,6 +307,16 @@ export const generateOrderInvoicePDF = async (order, user = {}) => {
         const nameHeight = doc.heightOfString(itemName, { width: 205 });
         doc.text(itemName, 90, rowY + 4, { width: 205 });
 
+        // Show the chosen size for items that have one (e.g. XS–XXL apparel).
+        const sizeLabel = item.size ? `Size: ${String(item.size).toUpperCase()}` : "";
+        if (sizeLabel) {
+          doc
+            .fillColor(WEARTHLY.taupe)
+            .fontSize(8)
+            .font("Helvetica")
+            .text(sizeLabel, 90, rowY + 4 + nameHeight + 2, { width: 205 });
+        }
+
         doc
           .fillColor(WEARTHLY.deepOlive)
           .fontSize(9)
@@ -328,7 +338,7 @@ export const generateOrderInvoicePDF = async (order, user = {}) => {
             { width: 92, align: "right" },
           );
 
-        const rowHeight = Math.max(nameHeight + 16, 44);
+        const rowHeight = Math.max(nameHeight + (sizeLabel ? 24 : 16), 44);
         rowY += rowHeight;
       });
 

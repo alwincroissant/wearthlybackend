@@ -1043,12 +1043,18 @@ export const getOrderReceipt = async (req, res) => {
         const thumbHtml = imgUrl
           ? `<img src="${imgUrl}" alt="${i.name}" style="width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid #d9cdbb; background: #faf7f2; flex-shrink: 0;" />`
           : `<div style="width: 44px; height: 44px; border-radius: 6px; border: 1px solid #d9cdbb; background: #f5f0e6; color: #8a7968; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">W</div>`;
+        const sizeHtml = i.size
+          ? `<span style="display: inline-block; margin-top: 4px; padding: 2px 7px; font-size: 10px; font-weight: 600; color: #566546; background: #f0f2eb; border: 1px solid #c6d0b9; border-radius: 4px;">Size: ${String(i.size).toUpperCase()}</span>`
+          : "";
         return `
         <tr>
           <td style="padding: 12px 10px; border-bottom: 1px solid #eee7db;">
             <div style="display: flex; align-items: center; gap: 12px;">
               ${thumbHtml}
-              <strong style="color: #343a2f;">${i.name}</strong>
+              <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 2px;">
+                <strong style="color: #343a2f;">${i.name}</strong>
+                ${sizeHtml}
+              </div>
             </div>
           </td>
           <td style="padding: 12px 10px; border-bottom: 1px solid #eee7db; text-align: center; color: #343a2f;">${i.quantity}</td>
