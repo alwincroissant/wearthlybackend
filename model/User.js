@@ -58,9 +58,20 @@ const userSchema = new mongoose.Schema({
     reviewedAt: { type: Date, default: null },
     reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     contactNumber: { type: String, default: "" },
+    vehicleType: { type: String, default: "" },
+    plateNumber: { type: String, default: "" },
+    licenseNumber: { type: String, default: "" },
     statement: { type: String, default: "" },
     note: { type: String, default: "" },
     verificationImage: {
+      publicId: { type: String, default: "" },
+      url: { type: String, default: "" },
+    },
+    licenseImage: {
+      publicId: { type: String, default: "" },
+      url: { type: String, default: "" },
+    },
+    orcrImage: {
       publicId: { type: String, default: "" },
       url: { type: String, default: "" },
     },

@@ -47,7 +47,18 @@ const applicationOf = (user) => ({
   note: user.riderApplication?.note || "",
   statement: user.riderApplication?.statement || "",
   contactNumber: user.riderApplication?.contactNumber || user.contactNumber || "",
+  vehicleType: user.riderApplication?.vehicleType || "",
+  plateNumber: user.riderApplication?.plateNumber || "",
+  licenseNumber: user.riderApplication?.licenseNumber || "",
   verificationImage: user.riderApplication?.verificationImage || {
+    publicId: "",
+    url: "",
+  },
+  licenseImage: user.riderApplication?.licenseImage || {
+    publicId: "",
+    url: "",
+  },
+  orcrImage: user.riderApplication?.orcrImage || {
     publicId: "",
     url: "",
   },
@@ -59,6 +70,8 @@ const ownApplicationOf = (user) => {
     ...application,
     // Public ID is only needed by admin review; do not expose it to the owner.
     verificationImage: { url: application.verificationImage.url || "" },
+    licenseImage: { url: application.licenseImage.url || "" },
+    orcrImage: { url: application.orcrImage.url || "" },
   };
 };
 
@@ -126,10 +139,40 @@ export const applyForRider = async (req, res) => {
       });
     }
 
-    if (!req.file) {
+    const verificationFile = req.files?.verification?.[0] || req.file || null;
+    const licenseFile = req.files?.license?.[0] || null;
+    const orcrFile = req.files?.orcr?.[0] || null;
+
+    const vehicleType = String(req.body.vehicleType || "").trim().toLowerCase();
+    const plateNumber = String(req.body.plateNumber || "").trim().toUpperCase();
+    const licenseNumber = String(req.body.licenseNumber || "").trim().toUpperCase();
+    const isBicycle = vehicleType === "bicycle";
+
+    if (!vehicleType) {
       return res.status(400).json({
         success: false,
-        message: "Please upload a clear photo for identity verification",
+        message: "Please select your vehicle type",
+      });
+    }
+
+    if (!isBicycle && (!plateNumber || !licenseNumber)) {
+      return res.status(400).json({
+        success: false,
+        message: "Plate number and driver's license number are required for motorized vehicles",
+      });
+    }
+
+    if (!verificationFile) {
+      return res.status(400).json({
+        success: false,
+        message: "Please upload a clear selfie / identity verification photo",
+      });
+    }
+
+    if (!isBicycle && (!licenseFile || !orcrFile)) {
+      return res.status(400).json({
+        success: false,
+        message: "Please upload both your Driver's License and Vehicle OR/CR photos",
       });
     }
 
@@ -141,19 +184,29 @@ export const applyForRider = async (req, res) => {
       });
     }
 
-    let uploaded;
+    let uploadedVerification;
+    let uploadedLicense = null;
+    let uploadedOrcr = null;
     try {
-      uploaded = await uploadVerificationImage(req.file.buffer);
+      [uploadedVerification, uploadedLicense, uploadedOrcr] = await Promise.all([
+        uploadVerificationImage(verificationFile.buffer),
+        licenseFile ? uploadVerificationImage(licenseFile.buffer) : Promise.resolve(null),
+        orcrFile ? uploadVerificationImage(orcrFile.buffer) : Promise.resolve(null),
+      ]);
     } catch (error) {
       console.error("Rider verification upload error:", error);
       return res.status(502).json({
         success: false,
-        message: "Could not upload the verification photo. Please try again.",
+        message: "Could not upload your requirement photos. Please try again.",
       });
     }
 
-    // A rejected applicant may reapply; remove the superseded photo.
-    await destroyImage(req.user.riderApplication?.verificationImage?.publicId);
+    // A rejected applicant may reapply; remove superseded photos.
+    await Promise.all([
+      destroyImage(req.user.riderApplication?.verificationImage?.publicId),
+      destroyImage(req.user.riderApplication?.licenseImage?.publicId),
+      destroyImage(req.user.riderApplication?.orcrImage?.publicId),
+    ]);
 
     req.user.contactNumber = contactNumber;
     req.user.riderApplication = {
@@ -162,12 +215,21 @@ export const applyForRider = async (req, res) => {
       reviewedAt: null,
       reviewedBy: null,
       contactNumber,
+      vehicleType,
+      plateNumber,
+      licenseNumber,
       statement: String(req.body.statement || "").trim().slice(0, 500),
       note: "",
       verificationImage: {
-        publicId: uploaded.public_id,
-        url: uploaded.secure_url,
+        publicId: uploadedVerification.public_id,
+        url: uploadedVerification.secure_url,
       },
+      licenseImage: uploadedLicense
+        ? { publicId: uploadedLicense.public_id, url: uploadedLicense.secure_url }
+        : { publicId: "", url: "" },
+      orcrImage: uploadedOrcr
+        ? { publicId: uploadedOrcr.public_id, url: uploadedOrcr.secure_url }
+        : { publicId: "", url: "" },
     };
     await req.user.save();
 

@@ -40,7 +40,11 @@ router.get("/rider/application", auth, getMyRiderApplication);
 router.post(
   "/rider/application",
   auth,
-  upload.single("verification"),
+  upload.fields([
+    { name: "verification", maxCount: 1 },
+    { name: "license", maxCount: 1 },
+    { name: "orcr", maxCount: 1 },
+  ]),
   applyForRider,
 );
 router.get(
