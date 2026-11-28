@@ -11,6 +11,7 @@ import { sendNotification } from "../services/notificationService.js";
  */
 
 const ASSIGNABLE_STATUSES = ["processing", "ready_for_pickup", "shipped"];
+const PICKUP_PROOF_STATUSES = ["processing", "ready_for_pickup"];
 const TERMINAL_STATUSES = ["completed", "canceled"];
 
 const uploadProofImage = (fileBuffer, folder) =>
@@ -91,10 +92,10 @@ export const uploadShipmentProof = async (req, res) => {
     if (!isAssignedTo(order, req.user._id)) {
       return res.status(403).json({ success: false, message: "This order is not assigned to you" });
     }
-    if (order.orderStatus !== "processing") {
+    if (!PICKUP_PROOF_STATUSES.includes(order.orderStatus)) {
       return res.status(400).json({
         success: false,
-        message: "Pickup evidence can only be uploaded while the order is processing",
+        message: "Pickup evidence can only be uploaded while the order is processing or ready for pickup",
       });
     }
 
@@ -327,10 +328,10 @@ export const reviewShipmentProof = async (req, res) => {
         message: "There is no pickup evidence awaiting review for this order",
       });
     }
-    if (order.orderStatus !== "processing") {
+    if (!PICKUP_PROOF_STATUSES.includes(order.orderStatus)) {
       return res.status(400).json({
         success: false,
-        message: "Only processing orders can be reviewed from the dispatch table",
+        message: "Only processing or ready-for-pickup orders can be reviewed from the dispatch table",
       });
     }
 

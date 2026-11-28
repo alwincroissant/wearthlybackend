@@ -579,6 +579,7 @@ export const getAdminOrders = async (req, res) => {
   try {
     const orders = await Order.find()
       .populate("user", "firstName lastName email contactNumber")
+      .populate("assignedRider", "firstName lastName email contactNumber")
       .sort({ createdAt: -1 });
 
     return res.status(200).json({
