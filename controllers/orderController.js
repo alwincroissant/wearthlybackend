@@ -988,7 +988,7 @@ export const getOrderReceipt = async (req, res) => {
   try {
     const order = await Order.findById(req.params.id)
       .populate("user", "firstName lastName email contactNumber")
-      .populate("orderItems.product", "name category brand");
+      .populate("orderItems.product", "name category brand images");
 
     if (!order) {
       return res.status(404).send("Order not found");
@@ -998,6 +998,9 @@ export const getOrderReceipt = async (req, res) => {
     const isAdmin = req.user.role === "admin";
     if (!isOwner && !isAdmin) {
       return res.status(403).send("Unauthorized to access this receipt");
+    }
+    if (!isAdmin && order.orderStatus !== "completed") {
+      return res.status(403).send("Receipt is available once your order is delivered.");
     }
 
     // Direct binary PDF stream if format=pdf or download=true requested
@@ -1012,55 +1015,83 @@ export const getOrderReceipt = async (req, res) => {
     }
 
     const itemsHtml = (order.orderItems || [])
-      .map(
-        (i) => `
+      .map((i) => {
+        const imgUrl = i.image || i.product?.images?.[0]?.url || "";
+        const thumbHtml = imgUrl
+          ? `<img src="${imgUrl}" alt="${i.name}" style="width: 44px; height: 44px; object-fit: cover; border-radius: 6px; border: 1px solid #d9cdbb; background: #faf7f2; flex-shrink: 0;" />`
+          : `<div style="width: 44px; height: 44px; border-radius: 6px; border: 1px solid #d9cdbb; background: #f5f0e6; color: #8a7968; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">W</div>`;
+        return `
         <tr>
-          <td style="padding: 10px; border-bottom: 1px solid #e4e4e7;"><strong>${i.name}</strong></td>
-          <td style="padding: 10px; border-bottom: 1px solid #e4e4e7; text-align: center;">${i.quantity}</td>
-          <td style="padding: 10px; border-bottom: 1px solid #e4e4e7; text-align: right; font-family: monospace;">₱${i.price.toLocaleString("en-US", { minimumFractionDigits: 2 })}</td>
-          <td style="padding: 10px; border-bottom: 1px solid #e4e4e7; text-align: right; font-family: monospace; font-weight: bold;">₱${(i.price * i.quantity).toLocaleString("en-US", { minimumFractionDigits: 2 })}</td>
-        </tr>`
-      )
+          <td style="padding: 12px 10px; border-bottom: 1px solid #eee7db;">
+            <div style="display: flex; align-items: center; gap: 12px;">
+              ${thumbHtml}
+              <strong style="color: #343a2f;">${i.name}</strong>
+            </div>
+          </td>
+          <td style="padding: 12px 10px; border-bottom: 1px solid #eee7db; text-align: center; color: #343a2f;">${i.quantity}</td>
+          <td style="padding: 12px 10px; border-bottom: 1px solid #eee7db; text-align: right; color: #59614f;">₱${i.price.toLocaleString("en-US", { minimumFractionDigits: 2 })}</td>
+          <td style="padding: 12px 10px; border-bottom: 1px solid #eee7db; text-align: right; font-weight: 700; color: #343a2f;">₱${(i.price * i.quantity).toLocaleString("en-US", { minimumFractionDigits: 2 })}</td>
+        </tr>`;
+      })
       .join("");
 
     const vat = order.itemsPrice * 0.12;
+    const customerFullName =
+      [order.user?.firstName, order.user?.lastName].filter(Boolean).join(" ") ||
+      order.shippingInfo?.recipientName ||
+      "Customer";
+    const deliveryAddress =
+      [
+        order.shippingInfo?.address,
+        order.shippingInfo?.barangay,
+        order.shippingInfo?.city,
+        order.shippingInfo?.province,
+      ]
+        .filter(Boolean)
+        .join(", ") ||
+      order.shippingInfo?.branch ||
+      "Delivery address on file";
 
     const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <title>Receipt — ${order.orderNumber}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #18181b; margin: 0; padding: 40px; background: #fafafa; }
-    .invoice-box { max-width: 800px; margin: auto; padding: 35px; border: 1px solid #e4e4e7; border-top: 4px solid #047857; background: #ffffff; border-radius: 8px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); }
-    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 1px solid #e4e4e7; padding-bottom: 20px; margin-bottom: 25px; }
-    .brand-title { font-size: 24px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #047857; }
-    .badge { display: inline-block; padding: 4px 10px; font-size: 11px; font-weight: 700; border-radius: 4px; text-transform: uppercase; }
-    .badge-paid { background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
-    .badge-pending { background: #fffbeb; color: #92400e; border: 1px solid #fde68a; }
-    table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 13px; }
-    th { background: #f4f4f5; text-align: left; padding: 10px; text-transform: uppercase; font-size: 11px; color: #71717a; }
-    .total-table { width: 300px; margin-left: auto; margin-top: 20px; }
+    body { font-family: "Montserrat", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #343a2f; margin: 0; padding: 36px 20px; background: #f5f0e6; }
+    .invoice-box { max-width: 800px; margin: auto; padding: 36px; border: 1px solid #d9cdbb; border-top: 5px solid #566546; background: #ffffff; border-radius: 10px; box-shadow: 0 8px 24px -8px rgba(52,58,47,0.12); }
+    .header { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; border-bottom: 1px solid #d9cdbb; padding-bottom: 22px; margin-bottom: 24px; }
+    .brand-title { font-family: "Cormorant Garamond", Georgia, serif; font-size: 30px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #566546; line-height: 1; }
+    .badge { display: inline-block; padding: 4px 10px; font-size: 10px; font-weight: 700; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.05em; }
+    .badge-paid { background: #f0f2eb; color: #48553c; border: 1px solid #c6d0b9; }
+    .badge-pending { background: #fdf6e9; color: #8a5a19; border: 1px solid #ead4a8; }
+    table { width: 100%; border-collapse: collapse; margin-top: 18px; font-size: 12.5px; }
+    th { background: #f5f0e6; text-align: left; padding: 10px; text-transform: uppercase; font-size: 10.5px; letter-spacing: 0.06em; color: #566546; border-top: 1px solid #d9cdbb; border-bottom: 1px solid #d9cdbb; }
+    .total-table { width: 320px; margin-left: auto; margin-top: 20px; }
     .total-table td { padding: 6px 10px; }
-    .btn-print { background: #059669; color: white; border: none; padding: 10px 20px; font-weight: 600; border-radius: 6px; cursor: pointer; float: right; margin-bottom: 20px; }
-    @media print { .btn-print { display: none; } body { padding: 0; background: white; } .invoice-box { border: none; box-shadow: none; padding: 0; } }
+    .actions { max-width: 800px; margin: 0 auto 14px; display: flex; justify-content: flex-end; gap: 10px; }
+    .btn-print { background: #566546; color: #f5f0e6; border: none; padding: 10px 18px; font-family: inherit; font-size: 12px; font-weight: 600; border-radius: 6px; cursor: pointer; }
+    .btn-print:hover { background: #48553c; }
+    @media print { .actions { display: none; } body { padding: 0; background: #ffffff; } .invoice-box { border: none; box-shadow: none; padding: 0; } }
   </style>
 </head>
 <body>
-  <div style="max-width: 800px; margin: auto;">
+  <div class="actions">
     <button class="btn-print" onclick="window.print()">Print / Save PDF</button>
   </div>
-  <div style="clear: both;"></div>
   <div class="invoice-box">
     <div class="header">
       <div>
         <div class="brand-title">Wearthly</div>
-        <div style="font-size: 12px; color: #71717a; margin-top: 4px;">Motorcycle Marketplace & Rider Support</div>
-        <div style="font-size: 12px; color: #71717a;">#40 Guyabano St. Brgy. Katuparan, Taguig City · Official Transaction Invoice</div>
+        <div style="font-size: 12px; color: #8a7968; margin-top: 6px;">Comfort, Reimagined.</div>
+        <div style="font-size: 11px; color: #8a7968; margin-top: 2px;">Official Customer Receipt</div>
       </div>
       <div style="text-align: right;">
-        <div style="font-family: monospace; font-size: 18px; font-weight: 800; color: #18181b;">${order.orderNumber}</div>
-        <div style="font-size: 12px; color: #71717a; margin-top: 4px;">Date: ${new Date(order.createdAt).toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" })}</div>
+        <div style="font-size: 17px; font-weight: 700; color: #343a2f;">${order.orderNumber}</div>
+        <div style="font-size: 12px; color: #8a7968; margin-top: 4px;">Date: ${new Date(order.deliveredAt || order.createdAt).toLocaleDateString("en-PH", { year: "numeric", month: "long", day: "numeric" })}</div>
         <div style="margin-top: 8px;">
           <span class="badge ${order.paymentStatus === 'paid' ? 'badge-paid' : 'badge-pending'}">
             PAYMENT: ${order.paymentStatus.toUpperCase()}
@@ -1069,26 +1100,26 @@ export const getOrderReceipt = async (req, res) => {
       </div>
     </div>
 
-    <div style="display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 25px;">
+    <div style="display: flex; justify-content: space-between; gap: 24px; font-size: 12.5px; margin-bottom: 24px;">
       <div>
-        <div style="font-weight: 700; color: #71717a; font-size: 11px; text-transform: uppercase;">Billed / Delivered To</div>
-        <div style="font-weight: bold; margin-top: 3px;">${order.user?.firstName || ''} ${order.user?.lastName || ''}</div>
-        <div style="color: #52525b;">${order.user?.email || ''} · ${order.shippingInfo?.contactNumber || order.user?.contactNumber || ''}</div>
-        <div style="color: #52525b; margin-top: 2px;">${order.shippingInfo?.address || order.shippingInfo?.branch || 'Showroom Releasing'}</div>
-        <div style="color: #52525b;">${order.shippingInfo?.city || ''} ${order.shippingInfo?.postalCode || ''}</div>
+        <div style="font-weight: 700; color: #566546; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em;">Billed / Delivered To</div>
+        <div style="font-weight: 700; margin-top: 4px; color: #343a2f;">${customerFullName}</div>
+        <div style="color: #59614f; margin-top: 2px;">${order.user?.email || order.shippingInfo?.email || ''} · ${order.shippingInfo?.contactNumber || order.user?.contactNumber || ''}</div>
+        <div style="color: #59614f; margin-top: 2px;">${deliveryAddress}</div>
+        <div style="color: #59614f;">${order.shippingInfo?.postalCode || ''}</div>
       </div>
       <div style="text-align: right;">
-        <div style="font-weight: 700; color: #71717a; font-size: 11px; text-transform: uppercase;">Fulfillment & Method</div>
-        <div style="font-weight: 600; margin-top: 3px; text-transform: capitalize;">${order.shippingInfo?.fulfillmentMethod === 'delivery' ? 'Door-to-Door Delivery' : 'Dealership Pickup'}</div>
-        <div style="color: #52525b; text-transform: capitalize;">Payment Method: ${order.paymentMethod?.replace(/_/g, ' ')}</div>
-        <div style="color: #52525b;">Order Status: ${order.orderStatus.toUpperCase()}</div>
+        <div style="font-weight: 700; color: #566546; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em;">Fulfillment &amp; Method</div>
+        <div style="font-weight: 600; margin-top: 4px; color: #343a2f;">${order.shippingInfo?.fulfillmentMethod === 'pickup' ? 'Store Pickup' : 'Door-to-Door Delivery'}</div>
+        <div style="color: #59614f; text-transform: capitalize; margin-top: 2px;">Payment Method: ${order.paymentMethod?.replace(/_/g, ' ')}</div>
+        <div style="color: #59614f; margin-top: 2px;">Order Status: ${order.orderStatus === 'completed' ? 'DELIVERED' : order.orderStatus.toUpperCase()}</div>
       </div>
     </div>
 
     <table>
       <thead>
         <tr>
-          <th>Description</th>
+          <th>Item</th>
           <th style="text-align: center;">Qty</th>
           <th style="text-align: right;">Unit Price</th>
           <th style="text-align: right;">Subtotal</th>
@@ -1101,25 +1132,25 @@ export const getOrderReceipt = async (req, res) => {
 
     <table class="total-table">
       <tr>
-        <td style="color: #71717a;">Subtotal:</td>
-        <td style="text-align: right; font-family: monospace; font-weight: 600;">₱${order.itemsPrice.toLocaleString("en-US", { minimumFractionDigits: 2 })}</td>
+        <td style="color: #8a7968;">Subtotal:</td>
+        <td style="text-align: right; font-weight: 600; color: #343a2f;">₱${order.itemsPrice.toLocaleString("en-US", { minimumFractionDigits: 2 })}</td>
       </tr>
       <tr>
-        <td style="color: #71717a;">Shipping / Freight:</td>
-        <td style="text-align: right; font-family: monospace; font-weight: 600;">${order.shippingPrice > 0 ? `₱${order.shippingPrice.toFixed(2)}` : 'FREE (₱0.00)'}</td>
+        <td style="color: #8a7968;">Shipping / Delivery:</td>
+        <td style="text-align: right; font-weight: 600; color: #343a2f;">${order.shippingPrice > 0 ? `₱${order.shippingPrice.toFixed(2)}` : 'FREE (₱0.00)'}</td>
       </tr>
       <tr>
-        <td style="color: #71717a;">VAT (12% Included):</td>
-        <td style="text-align: right; font-family: monospace; color: #71717a;">₱${vat.toLocaleString("en-US", { minimumFractionDigits: 2 })}</td>
+        <td style="color: #8a7968;">VAT (12% Included):</td>
+        <td style="text-align: right; color: #8a7968;">₱${vat.toLocaleString("en-US", { minimumFractionDigits: 2 })}</td>
       </tr>
-      <tr style="border-top: 2px solid #18181b;">
-        <td style="font-size: 15px; font-weight: 800;">Total Amount:</td>
-        <td style="text-align: right; font-family: monospace; font-size: 16px; font-weight: 800; color: #047857;">₱${order.totalPrice.toLocaleString("en-US", { minimumFractionDigits: 2 })}</td>
+      <tr style="border-top: 2px solid #343a2f;">
+        <td style="font-size: 14px; font-weight: 700; color: #343a2f;">Total Amount:</td>
+        <td style="text-align: right; font-size: 16px; font-weight: 700; color: #566546;">₱${order.totalPrice.toLocaleString("en-US", { minimumFractionDigits: 2 })}</td>
       </tr>
     </table>
 
-    <div style="margin-top: 40px; padding-top: 20px; border-top: 1px solid #e4e4e7; font-size: 11px; color: #a1a1aa; text-align: center;">
-      Official system receipt generated by Wearthly. All motorcycles carry genuine manufacturer warranties and LTO documentation support.
+    <div style="margin-top: 36px; padding-top: 18px; border-top: 1px solid #d9cdbb; font-size: 11px; color: #8a7968; text-align: center;">
+      Official receipt generated by Wearthly. Thank you for choosing thoughtful everyday essentials.
     </div>
   </div>
 </body>
