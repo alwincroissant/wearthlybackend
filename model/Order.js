@@ -101,13 +101,25 @@ const orderSchema = new mongoose.Schema(
     paymentMethod: {
       type: String,
       required: true,
-      enum: ["cash_on_releasing", "cash_on_delivery", "cod", "bank_deposit", "gcash", "maya"],
+      enum: ["cash_on_releasing", "cash_on_delivery", "cod", "bank_deposit", "gcash", "maya", "qr_payment"],
     },
     paymentDetails: {
       accountName: { type: String, default: "" },
       accountNumber: { type: String, default: "" },
       referenceNumber: { type: String, default: "" },
       bankName: { type: String, default: "" },
+    },
+    paymentProof: {
+      url: { type: String, default: "" },
+      publicId: { type: String, default: "" },
+      status: {
+        type: String,
+        enum: ["not_uploaded", "pending_review", "approved", "rejected"],
+        default: "not_uploaded",
+      },
+      uploadedAt: { type: Date },
+      reviewedAt: { type: Date },
+      reviewNote: { type: String, default: "" },
     },
     paymentStatus: {
       type: String,
@@ -141,7 +153,11 @@ const orderSchema = new mongoose.Schema(
 orderSchema.pre("validate", async function () {
   if (this.paymentMethod) {
     const m = String(this.paymentMethod).toLowerCase().trim();
-    if (m === "gcash" || m === "maya" || m === "bank_deposit") {
+    if (m === "qr_payment") {
+      if (!this.paymentStatus) {
+        this.paymentStatus = "pending";
+      }
+    } else if (m === "gcash" || m === "maya" || m === "bank_deposit") {
       // Online payments are never COD
       if (!this.paymentStatus || this.paymentStatus === "pending") {
         this.paymentStatus = "paid";

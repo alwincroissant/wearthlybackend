@@ -54,7 +54,7 @@ export const isCashOnDeliveryMethod = (method) => {
  */
 export const newCheckout = async (req, res) => {
   try {
-    const { checkoutSessionId, items, shippingInfo, paymentMethod, paymentDetails } = req.body;
+    const { checkoutSessionId, items, shippingInfo, paymentMethod, paymentDetails, paymentProof } = req.body;
 
     // ── 1. Basic validation ──────────────────────────────────────────────────
     if (!checkoutSessionId) {
@@ -89,6 +89,35 @@ export const newCheckout = async (req, res) => {
     }
     if (!paymentMethod) {
       return res.status(400).json({ success: false, message: "paymentMethod is required" });
+    }
+    const isQrPayment = String(paymentMethod).toLowerCase().trim() === "qr_payment";
+    if (isQrPayment && !paymentProof) {
+      return res.status(400).json({
+        success: false,
+        message: "Payment proof screenshot is required for QR payment",
+      });
+    }
+
+    let uploadedPaymentProof = undefined;
+    if (isQrPayment && paymentProof) {
+      if (typeof paymentProof === "string" && paymentProof.startsWith("data:")) {
+        const result = await cloudConf.uploader.upload(paymentProof, {
+          folder: "wearthly/payment-proofs",
+        });
+        uploadedPaymentProof = {
+          url: result.secure_url,
+          publicId: result.public_id,
+          status: "pending_review",
+          uploadedAt: new Date(),
+        };
+      } else if (typeof paymentProof === "string" && paymentProof.startsWith("http")) {
+        uploadedPaymentProof = {
+          url: paymentProof,
+          publicId: "",
+          status: "pending_review",
+          uploadedAt: new Date(),
+        };
+      }
     }
 
     // ── 2. Idempotency check ─────────────────────────────────────────────────
@@ -251,6 +280,7 @@ export const newCheckout = async (req, res) => {
         const totalPrice = itemsPrice + shippingPrice;
 
         const isCod = isCashOnDeliveryMethod(paymentMethod);
+        const isQr = String(paymentMethod).toLowerCase().trim() === "qr_payment";
         const partsOrder = new Order({
           checkoutSessionId,
           user: req.user._id,
@@ -258,8 +288,9 @@ export const newCheckout = async (req, res) => {
           shippingInfo: partsShippingInfo,
           paymentMethod,
           paymentDetails: paymentDetails || {},
-          paymentStatus: isCod ? "pending" : "paid",
-          paidAt: isCod ? undefined : new Date(),
+          ...(uploadedPaymentProof ? { paymentProof: uploadedPaymentProof } : {}),
+          paymentStatus: isCod || isQr ? "pending" : "paid",
+          paidAt: isCod || isQr ? undefined : new Date(),
           itemsPrice,
           shippingPrice,
           totalPrice,
@@ -317,6 +348,7 @@ export const newCheckout = async (req, res) => {
         // Motorcycles are always picked up from dealership for delivery coordination;
         // use shippingPrice = 0 for motorcycles (dealership standard).
         const isCod = isCashOnDeliveryMethod(paymentMethod);
+        const isQr = String(paymentMethod).toLowerCase().trim() === "qr_payment";
         const motoOrder = new Order({
           checkoutSessionId,
           user: req.user._id,
@@ -334,8 +366,9 @@ export const newCheckout = async (req, res) => {
           shippingInfo: motorcycleShippingInfo,
           paymentMethod,
           paymentDetails: paymentDetails || {},
-          paymentStatus: isCod ? "pending" : "paid",
-          paidAt: isCod ? undefined : new Date(),
+          ...(uploadedPaymentProof ? { paymentProof: uploadedPaymentProof } : {}),
+          paymentStatus: isCod || isQr ? "pending" : "paid",
+          paidAt: isCod || isQr ? undefined : new Date(),
           itemsPrice,
           shippingPrice: 0,
           totalPrice: itemsPrice,
@@ -1643,5 +1676,44 @@ export const cancelMyOrder = async (req, res) => {
   } catch (error) {
     console.error("cancelMyOrder error:", error);
     return res.status(500).json({ success: false, message: "Server error canceling order" });
+  }
+};
+
+// ─── Admin: Review QR Payment Proof ───────────────────────────────────────────
+export const reviewPaymentProof = async (req, res) => {
+  try {
+    const { decision, reviewNote } = req.body;
+    if (!["approve", "reject"].includes(decision)) {
+      return res.status(400).json({ success: false, message: "decision must be 'approve' or 'reject'" });
+    }
+
+    const order = await Order.findById(req.params.id);
+    if (!order) {
+      return res.status(404).json({ success: false, message: "Order not found" });
+    }
+
+    order.paymentProof = {
+      ...(order.paymentProof?.toObject ? order.paymentProof.toObject() : order.paymentProof || {}),
+      status: decision === "approve" ? "approved" : "rejected",
+      reviewedAt: new Date(),
+      reviewNote: (reviewNote || "").trim(),
+    };
+
+    if (decision === "approve") {
+      order.paymentStatus = "paid";
+      if (!order.paidAt) order.paidAt = new Date();
+    } else {
+      order.paymentStatus = "failed";
+    }
+
+    await order.save();
+    return res.status(200).json({
+      success: true,
+      message: decision === "approve" ? "QR payment approved." : "QR payment rejected.",
+      order,
+    });
+  } catch (error) {
+    console.error("reviewPaymentProof error:", error);
+    return res.status(500).json({ success: false, message: error.message || "Failed to review payment proof" });
   }
 };

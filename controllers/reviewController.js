@@ -74,7 +74,9 @@ const getOrderFlags = async (userId, productId) => {
     "orderItems.product": productId,
   }).select("orderStatus");
 
-  const completed = orders.find((o) => o.orderStatus === "completed");
+  const completed = orders.find((o) =>
+    ["completed", "delivered"].includes(o.orderStatus),
+  );
 
   return {
     ordered: orders.length > 0,

@@ -10,6 +10,7 @@ import {
   getOrderReceipt,
   getDashboardStats,
   cancelMyOrder,
+  reviewPaymentProof,
 } from "../controllers/orderController.js";
 
 const router = express.Router();
@@ -26,5 +27,6 @@ router.put("/order/:id/cancel", auth, cancelMyOrder);
 router.get("/admin/dashboard-stats", auth, authorizeRoles("admin"), getDashboardStats);
 router.get("/admin/orders", auth, authorizeRoles("admin"), getAdminOrders);
 router.put("/admin/order/:id/status", auth, authorizeRoles("admin"), updateOrderStatus);
+router.put("/admin/order/:id/payment-proof", auth, authorizeRoles("admin"), reviewPaymentProof);
 
 export default router;
