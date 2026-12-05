@@ -39,6 +39,12 @@ const reviewSchema = new mongoose.Schema(
       trim: true,
       default: "",
     },
+    images: [
+      {
+        url: { type: String, required: true },
+        publicId: { type: String, default: "" },
+      },
+    ],
     // Derived from a completed/delivered order (PDF §4.6)
     isVerifiedPurchase: {
       type: Boolean,

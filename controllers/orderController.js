@@ -688,6 +688,12 @@ export const updateOrderStatus = async (req, res) => {
     if (!order) {
       return res.status(404).json({ success: false, message: "Order not found" });
     }
+    if (["completed", "delivered", "canceled"].includes(order.orderStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: "Payment proof cannot be modified after the order is delivered or canceled.",
+      });
+    }
 
     // Active orders may be moved freely between valid fulfillment states.
     // Delivered and canceled orders are terminal.
@@ -1690,6 +1696,12 @@ export const reviewPaymentProof = async (req, res) => {
     const order = await Order.findById(req.params.id);
     if (!order) {
       return res.status(404).json({ success: false, message: "Order not found" });
+    }
+    if (["completed", "delivered", "canceled"].includes(order.orderStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: "Payment proof cannot be modified after the order is delivered or canceled.",
+      });
     }
 
     order.paymentProof = {

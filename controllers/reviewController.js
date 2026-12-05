@@ -3,6 +3,7 @@ import Review from "../model/Review.js";
 import Product from "../model/Product.js";
 import Order from "../model/Order.js";
 import { Filter } from "bad-words";
+import { cloudConf } from "../config/cloudinary.js";
 
 // Bad-words filter configuration (Unit 1: 10pts)
 // Masks profanities and offensive language with asterisks (****)
@@ -91,6 +92,22 @@ const validateReviewInput = (rating, comment) => {
     return { error: "Rating must be between 1 and 5" };
   }
   return { rating: numericRating, comment: (comment || "").trim() };
+};
+
+const processReviewImages = async (rawImages) => {
+  if (!Array.isArray(rawImages)) return [];
+  const processed = [];
+  for (const item of rawImages.slice(0, 5)) {
+    if (typeof item === "string" && item.startsWith("data:")) {
+      const result = await cloudConf.uploader.upload(item, {
+        folder: "wearthly/reviews",
+      });
+      processed.push({ url: result.secure_url, publicId: result.public_id });
+    } else if (item && typeof item === "object" && item.url) {
+      processed.push({ url: item.url, publicId: item.publicId || "" });
+    }
+  }
+  return processed;
 };
 
 // ─── PUBLIC: LIST REVIEWS FOR A PRODUCT ───────────────────────────────────────
@@ -197,6 +214,7 @@ export const createReview = asyncHandler(async (req, res) => {
   // Mask bad words in title and comment (Unit 1: 10pts bad-words package)
   const cleanedTitle = cleanBadWords((req.body.title || "").trim());
   const cleanedComment = cleanBadWords(comment);
+  const uploadedImages = await processReviewImages(req.body.images);
 
   const review = await Review.create({
     product: productId,
@@ -204,6 +222,7 @@ export const createReview = asyncHandler(async (req, res) => {
     rating,
     title: cleanedTitle,
     comment: cleanedComment,
+    images: uploadedImages,
     isVerifiedPurchase: flags.received,
     isAnonymous: Boolean(req.body.isAnonymous),
     order: flags.orderId,
@@ -258,6 +277,9 @@ export const updateReview = asyncHandler(async (req, res) => {
   review.rating = rating;
   review.title = cleanBadWords((req.body.title || "").trim());
   review.comment = cleanBadWords(comment);
+  if (req.body.images !== undefined) {
+    review.images = await processReviewImages(req.body.images);
+  }
   review.isVerifiedPurchase = flags.received;
   review.isAnonymous = Boolean(req.body.isAnonymous);
   review.order = flags.orderId;
