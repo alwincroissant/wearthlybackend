@@ -108,7 +108,20 @@ export const getProductReviews = asyncHandler(async (req, res) => {
     .populate("user", "firstName lastName profilePicture")
     .sort({ rating: -1, createdAt: -1 });
 
-  return res.status(200).json({ success: true, count: reviews.length, reviews });
+  const sanitizedReviews = reviews.map((r) => {
+    const obj = r.toObject();
+    if (obj.isAnonymous) {
+      obj.user = {
+        _id: obj.user?._id,
+        firstName: "Anonymous",
+        lastName: "",
+        profilePicture: null,
+      };
+    }
+    return obj;
+  });
+
+  return res.status(200).json({ success: true, count: sanitizedReviews.length, reviews: sanitizedReviews });
 });
 
 // ─── CUSTOMER: OWN REVIEW + ELIGIBILITY ───────────────────────────────────────
@@ -192,6 +205,7 @@ export const createReview = asyncHandler(async (req, res) => {
     title: cleanedTitle,
     comment: cleanedComment,
     isVerifiedPurchase: flags.received,
+    isAnonymous: Boolean(req.body.isAnonymous),
     order: flags.orderId,
   });
 
@@ -245,6 +259,7 @@ export const updateReview = asyncHandler(async (req, res) => {
   review.title = cleanBadWords((req.body.title || "").trim());
   review.comment = cleanBadWords(comment);
   review.isVerifiedPurchase = flags.received;
+  review.isAnonymous = Boolean(req.body.isAnonymous);
   review.order = flags.orderId;
   await review.save();
 

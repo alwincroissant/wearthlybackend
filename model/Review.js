@@ -44,6 +44,10 @@ const reviewSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    isAnonymous: {
+      type: Boolean,
+      default: false,
+    },
     // Admin moderation status — hidden reviews are excluded from public reads
     isHidden: {
       type: Boolean,
