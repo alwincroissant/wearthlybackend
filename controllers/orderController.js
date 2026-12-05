@@ -1696,7 +1696,9 @@ export const reviewPaymentProof = async (req, res) => {
       ...(order.paymentProof?.toObject ? order.paymentProof.toObject() : order.paymentProof || {}),
       status: decision === "approve" ? "approved" : "rejected",
       reviewedAt: new Date(),
-      reviewNote: (reviewNote || "").trim(),
+      reviewNote:
+        (reviewNote || "").trim() ||
+        (decision === "reject" ? "Order canceled due to payment verification issues." : ""),
     };
 
     if (decision === "approve") {
@@ -1704,12 +1706,16 @@ export const reviewPaymentProof = async (req, res) => {
       if (!order.paidAt) order.paidAt = new Date();
     } else {
       order.paymentStatus = "failed";
+      order.orderStatus = "canceled";
     }
 
     await order.save();
     return res.status(200).json({
       success: true,
-      message: decision === "approve" ? "QR payment approved." : "QR payment rejected.",
+      message:
+        decision === "approve"
+          ? "QR payment approved."
+          : "QR payment rejected and order automatically canceled due to payment issues.",
       order,
     });
   } catch (error) {
