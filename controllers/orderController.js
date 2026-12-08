@@ -1,4 +1,6 @@
 import mongoose from "mongoose";
+import fs from "fs";
+import path from "path";
 import Product from "../model/Product.js";
 import Order from "../model/Order.js";
 import InstallmentApplication from "../model/InstallmentApplication.js";
@@ -1120,6 +1122,15 @@ export const getOrderReceipt = async (req, res) => {
       order.shippingInfo?.branch ||
       "Delivery address on file";
 
+    let logoHtml = "";
+    try {
+      const logoFile = path.resolve("assets/logo.png");
+      if (fs.existsSync(logoFile)) {
+        const b64 = fs.readFileSync(logoFile).toString("base64");
+        logoHtml = `<img src="data:image/png;base64,${b64}" alt="Wearthly" style="width: 48px; height: 48px; object-fit: contain; border-radius: 6px;" />`;
+      }
+    } catch {}
+
     const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1152,10 +1163,13 @@ export const getOrderReceipt = async (req, res) => {
   </div>
   <div class="invoice-box">
     <div class="header">
-      <div>
-        <div class="brand-title">Wearthly</div>
-        <div style="font-size: 12px; color: #8a7968; margin-top: 6px;">Comfort, Reimagined.</div>
-        <div style="font-size: 11px; color: #8a7968; margin-top: 2px;">Official Customer Receipt</div>
+      <div style="display: flex; align-items: center; gap: 14px;">
+        ${logoHtml}
+        <div>
+          <div class="brand-title">Wearthly</div>
+          <div style="font-size: 12px; color: #8a7968; margin-top: 6px;">Comfort, Reimagined.</div>
+          <div style="font-size: 11px; color: #8a7968; margin-top: 2px;">Official Customer Receipt</div>
+        </div>
       </div>
       <div style="text-align: right;">
         <div style="font-size: 17px; font-weight: 700; color: #343a2f;">${order.orderNumber}</div>
