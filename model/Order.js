@@ -187,9 +187,9 @@ orderSchema.pre("validate", async function () {
       const year = new Date().getFullYear();
       const count = await mongoose.model("Order").countDocuments();
       const rand = Math.floor(100 + Math.random() * 900);
-      this.orderNumber = `MC-${year}-${String(count + 1).padStart(5, "0")}-${rand}`;
+      this.orderNumber = `WR-${year}-${String(count + 1).padStart(5, "0")}-${rand}`;
     } catch (err) {
-      this.orderNumber = `MC-${new Date().getFullYear()}-${Date.now()}`;
+      this.orderNumber = `WR-${new Date().getFullYear()}-${Date.now()}`;
     }
   }
 });

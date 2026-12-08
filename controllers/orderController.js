@@ -1273,7 +1273,7 @@ export const payInstallment = async (req, res) => {
       paidAt: new Date(),
       amount: application.monthlyPayment,
       paymentMethod,
-      referenceNumber: referenceNumber || `MC-PAY-${Date.now().toString().slice(-6)}`,
+      referenceNumber: referenceNumber || `WR-PAY-${Date.now().toString().slice(-6)}`,
       installmentNumber: nextNumber,
     });
 

@@ -134,9 +134,9 @@ export const generateOrderInvoicePDF = async (order, user = {}) => {
       doc.rect(0, 0, 595.28, 5).fill(WEARTHLY.olive);
 
       const logoCandidates = [
+        path.resolve("../frontend/public/logowearthly.png"),
         path.resolve("assets/logo.png"),
         path.resolve("assets/logo-sm.png"),
-        path.resolve("../frontend/public/logowearthly.png"),
       ];
       const logoPath = logoCandidates.find((p) => fs.existsSync(p));
 
