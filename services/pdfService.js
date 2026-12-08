@@ -1,6 +1,10 @@
 import PDFDocument from "pdfkit";
 import path from "path";
 import fs from "fs";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const WEARTHLY = {
   cream: "#f5f0e6",
@@ -134,7 +138,7 @@ export const generateOrderInvoicePDF = async (order, user = {}) => {
       doc.rect(0, 0, 595.28, 5).fill(WEARTHLY.olive);
 
       const logoCandidates = [
-        path.resolve("../frontend/public/logowearthly.png"),
+        path.resolve(__dirname, "../../frontend/public/logowearthly.png"),
         path.resolve("assets/logo.png"),
         path.resolve("assets/logo-sm.png"),
       ];
