@@ -2,6 +2,7 @@ import bcrypt from "bcrypt";
 import User from "../model/User.js";
 import Address from "../model/Address.js";
 import { cloudConf, cloudinaryFolder } from "../config/cloudinary.js";
+import { sendWelcomeEmail } from "../utils/sendEmail.js";
 
 const uploadHandler = (fileBuffer, folder) => {
   return new Promise((res, rej) => {
@@ -100,6 +101,11 @@ export const register = async (req, res) => {
       contactNumber,
       email,
       password: hashedpassword,
+    });
+
+    // Fire-and-forget welcome email so mail issues never block registration.
+    sendWelcomeEmail(user).catch((mailErr) => {
+      console.error("[register] Failed to send welcome email:", mailErr.message);
     });
 
     return await sendToken(user, 201, res);
