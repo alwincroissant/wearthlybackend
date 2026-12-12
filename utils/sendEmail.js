@@ -1,36 +1,38 @@
-const RESEND_ENDPOINT = "https://api.resend.com/emails";
+const BREVO_ENDPOINT = "https://api.brevo.com/v3/smtp/email";
 
 /**
- * Send a transactional email via Resend's HTTP API.
- * Gracefully no-ops if RESEND_API_KEY is not configured.
+ * Send a transactional email via Brevo's HTTP API.
+ * Gracefully no-ops if BREVO_API_KEY is not configured.
  */
 export async function sendEmail({ to, subject, html, text }) {
-  const apiKey = process.env.RESEND_API_KEY;
+  const apiKey = process.env.BREVO_API_KEY;
   if (!apiKey) {
-    console.warn("[sendEmail] RESEND_API_KEY is not set; skipping email to", to);
+    console.warn("[sendEmail] BREVO_API_KEY is not set; skipping email to", to);
     return { skipped: true };
   }
 
-  const from = process.env.EMAIL_FROM || "Wearthly <onboarding@resend.dev>";
+  const senderEmail = process.env.EMAIL_FROM || "alwin.benitez9@gmail.com";
+  const recipients = (Array.isArray(to) ? to : [to]).map((email) => ({ email }));
 
-  const res = await fetch(RESEND_ENDPOINT, {
+  const res = await fetch(BREVO_ENDPOINT, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${apiKey}`,
+      "api-key": apiKey,
       "Content-Type": "application/json",
+      Accept: "application/json",
     },
     body: JSON.stringify({
-      from,
-      to: Array.isArray(to) ? to : [to],
+      sender: { name: "Wearthly", email: senderEmail },
+      to: recipients,
       subject,
-      html,
-      text,
+      htmlContent: html,
+      textContent: text,
     }),
   });
 
   if (!res.ok) {
     const body = await res.text().catch(() => "");
-    throw new Error(`Resend API error (${res.status}): ${body}`);
+    throw new Error(`Brevo API error (${res.status}): ${body}`);
   }
 
   return res.json();
