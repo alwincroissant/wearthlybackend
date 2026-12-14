@@ -13,7 +13,7 @@ import { runInTransaction } from "../utils/transaction.js";
 
 // ─── Helpers ───────────────────────────────────────────────────────────────────
 
-const SHIPPING_DELIVERY = 350;
+const SHIPPING_DELIVERY = 85;
 
 class HttpError extends Error {
   constructor(message, statusCode = 400, details = null) {
